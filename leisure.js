@@ -10,7 +10,7 @@ function Leisure(ui){
  const marks=t=>'★'.repeat(t+1);
  const tabs=(list,active,action)=>'<div class="switches">'+list.map((n,i)=>btn(action+':'+i,n,i===active?'on':'')).join('')+'</div>';
  function visit(point){
-  if(get().map!==0)toMap(0);
+  if(get().map!==0||get().camp.floor>=0)toMap(0);
   go(point)
  }
  function river(){
@@ -27,10 +27,10 @@ function Leisure(ui){
  function cast(k){
   const s=get();tier=k;line=L.hook(s,k);pos=3;
   const w=L.waters[k],f=L.fish[line.id];
-  show('fish',w.name+' · '+w.level+(s.slowReel?' · 慢速':''),
+  show('fish',w.name+' · '+w.level+(s.pet===5?' · 月鳐加宽':'')+(s.slowReel?' · 慢速':''),
    '<div class="waterpic"><span class="shoal">'+fishIcon(line.id,82)+'</span></div>'+
-   '<p class="between"><strong>'+marks(k)+'　'+(s.catches[line.id]?f.name:'未收录的鱼')+'</strong><small>绿区宽度 '+w.width+'%</small></p>'+
-   '<div id="rail"><div style="left:'+(line.center-line.half)+'%;width:'+w.width+'%"></div><b id="float" style="left:3%"></b></div>'+
+   '<p class="between"><strong>'+marks(k)+'　'+(s.catches[line.id]?f.name:'未收录的鱼')+'</strong><small>绿区宽度 '+(line.half*2)+'%</small></p>'+
+   '<div id="rail"><div style="left:'+(line.center-line.half)+'%;width:'+(line.half*2)+'%"></div><b id="float" style="left:3%"></b></div>'+
    '<div id="biteMsg" role="status" class="bite">'+(k===0?'到绿区会停住，等你提竿。':'让红白浮标游进绿区，可等下一趟。')+'</div>'+
    actions(btn('cast','提竿　空格','primary reel')+btn('fishMenu','换钓点')));
   start=performance.now()
@@ -61,7 +61,7 @@ function Leisure(ui){
   show('caught',complete?'全鱼种收集完成！':first?'手册点亮新鱼种！':'钓到了一条'+f.name+'！',
    '<div class="waterpic">'+fishIcon(id,98)+'</div>'+
    '<h2 class="between">'+f.name+'　'+L.cm(length)+'<span>+'+pay+' 金币</span></h2>'+
-   '<p>'+f.story+'</p><div class="lead">'+(record?'刷新纪录！':'最大尺寸 '+L.cm(s.longest[id]))+'　已钓 '+s.catches[id]+' 条　·　手册 '+L.count(s)+'/15</div>'+
+   '<p>'+f.story+'　厨房鲜鱼 +1（共 '+s.camp.stock[6]+'）</p><div class="lead">'+(record?'刷新纪录！':'最大尺寸 '+L.cm(s.longest[id]))+'　已钓 '+s.catches[id]+' 条　·　手册 '+L.count(s)+'/15</div>'+
    (met?row('duck','<strong>新伙伴 · 荷叶鸭</strong><em>已跟随你，播种后会自动浇水。</em>'):'')+
    actions(btn('fish:'+tier,'再抛一竿','primary')+btn('fishMenu','换钓点')+btn('album:'+tier,'看手册'))+
    actions(btn('mount:'+id,s.displayFish===id?'已在鱼缸 · 去看看':'放进小屋鱼缸')+btn('close','回农场')))
@@ -87,7 +87,7 @@ function Leisure(ui){
   const s=get(),item=L.goods[id],trial=item&&L.equipped(s,item.slot)!==id;
   let content='';
   if(!g)content='<p class="lead">'+(note||'点「家具」预览布置。桌椅、地毯各有固定位置，买过的物品可以免费换回。')+'</p>'+
-    actions(btn('room:1','道具商城','primary')+btn('profile','换外表')+btn('room:4','布置收藏'))+
+    actions(btn('room:1','道具商城','primary')+btn('profile','换外表')+btn('room:4','布置收藏')+btn('bed','睡到明天')+btn('construct','扩建家园'))+
     '<p class="muted">已拥有 '+s.owned.filter(Boolean).length+' / '+L.goods.length+' 件 · '+(s.displayFish>=0?'鱼缸里是'+L.fish[s.displayFish].name:'鱼缸还空着，去河边提一竿吧。')+'</p>';
   else if(g===4){
    content='<div class="slot">'+(s.displayFish>=0?fishIcon(s.displayFish,53):ico('drop',43))+'<div class="info"><strong>溪水鱼缸</strong><em>'+(s.displayFish>=0?L.fish[s.displayFish].name:'钓到第一条鱼就会入住')+'</em></div>'+btn('album','换展示鱼','subtle')+'</div>'+
@@ -131,6 +131,9 @@ function Leisure(ui){
  }
  function cards(){
   const s=get();
+  if(!s.camp.memories){
+   show('lostBook','一册被风吹散的画','<p>外出伐木、采矿或打怪，遇到奇遇时选「拾起画册」，就能和信使玩翻牌。</p>'+actions(btn('atlas','找画册','primary')));return
+  }
   show('cards','花园奇遇 · 回忆翻牌',
    '<p>信使把三张风景画剪碎了。找齐一关里的全部对子，就能把这张明信片挂到小屋。没有倒计时。</p>'+
    L.cards.map(([title,,pay],i)=>row(s.postcards[i]?'star':'book','<strong>'+(i+1)+' · '+title+'</strong><em>'+(3+i)+' 对　·　'+(s.postcards[i]?'已收藏':'首次 +'+pay+' 金币')+'</em>',btn('round:'+i,s.postcards[i]?'重玩':'翻牌','subtle'))).join('')+
@@ -185,7 +188,7 @@ function Leisure(ui){
    case 'frame':if(L.frame(s,i)){commit();cabin(4)}break;
    case 'tale':
     if(!s.scanned)break;
-    if(s.map!==2)toMap(2);
+    if(s.map!==2||s.camp.floor>=0)toMap(2);
     tale();break;
    case 'aid':{
     if(mode()!=='tale')break;

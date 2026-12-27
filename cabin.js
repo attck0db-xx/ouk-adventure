@@ -107,6 +107,10 @@ const Cabin=(()=>{
   if(s.tales[0]){P.paint(c,'shroom',99,45);glint(95,36+t)}
   if(s.tales[1]){box(139,36,10,8,'#96e2f0');glint(144,40);r(139,44,10,2,'#824138')}
   if(s.tales[2]){r(61,5,1,13,'#704334');P.paint(c,'star',61,25+t);glint(55,22-t)}
+  if(s.deep.finale){
+   if(s.deep.reply===0){P.paint(c,'berry',110,45);glint(114,32+t,'#93fff9')}
+   else for(const x of [108,115]){box(x-2,38,5,7,'#9bfff4');glint(x,37+t,'#b5edff')}
+  }
   if(wall>=0){
    panel(174,34,48,5);
    if(wall===10){

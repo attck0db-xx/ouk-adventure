@@ -1,6 +1,11 @@
 const Pixels=(()=>{
 const colors={o:'#301d2a',a:'#c55426',b:'#fd8a35',c:'#ffbd63',w:'#fff2cf',p:'#f68a81',h:'#9f4935',d:'#3c3856',l:'#6f7490',t:'#107075',u:'#45b79e',i:'#a2f5ce',j:'#205546',g:'#62aa3d',G:'#badc49',Y:'#ffdf64',y:'#d78927',r:'#bd2b39',R:'#ff5551',k:'#854434',m:'#b16842',n:'#e5a767',v:'#9953ad',V:'#d792f5',B:'#3283c4',W:'#83dffd',P:'#ffb5d4'};
 const art={
+ jelly:['    oooooo    ','  ooVPPVVVoo  ',' oVWwwVPVWWVo ',' oVPVVVWVWVVo ','oVVPwwPVVVVVVo','oVVoowVVwooVVo','oWWoowPPwooWWo',' oWwwwwwwwwWo ','  oWoWWWWoWo  ',' oWo oWWo oWo ',' oWo oWo  oWo ','  o   oo   o  '],
+ ray:['      Y      ','  oo oyoo oo ',' oWWooWWooWWo','oWwiWWwwWWiwWo','oWiuiiiiiiuiWo','oBuiowiiwoiuBo',' oBuowiPwoiBo ','  oBwwwwwwBo  ','   ooWWWWoo   ','     ooio     ','       oo     ','        Yo    '],
+ pup:['   oo    oo   ','  oYyo  oyYo  ','  ogGooooGgo  ','   oYGGGGYo   ','  oGGGiGGGGo  ',' oGGuiiiiGGGo ',' oGioowwooiGo ',' oGiowPpwowiGo',' oGwwwkkwwwGo ','  oYwwwwwwYo  ',' oooggGGggooo ','oGGooggGgooGGo',' oooottttoooo ','    oo  oo    '],
+ glass:[' ooooooooo ',' oYYYYYYYo ','  oWwwwWo  ','  oBWWWBo  ','   oBYBo   ','    oyo    ','   oBYBo   ','  oBwYwBo  ','  oWYYYW o ',' oYYYYYYYo ',' ooooooooo '],
+ compass:['     ooo     ','   ooyYYoo   ','  oyYWWWYYo  ',' oyBWwwRWBoo ',' oYBWwRRWBYo ','oYYBWYRwwBYYo',' oyBWYwwwByo ',' oyBYwwWWByo ','  oyYWBBYYo  ','   ooyYYoo   ','     ooo     '],
 fox:[
 '   oo       oo  ',
 '   obo     obo  ',
@@ -50,7 +55,7 @@ function character(kind,cloak){
  let a=art.fox.slice();
  if(kind)a=(kind===1?art.rabbit:art.cat).concat(a.slice(11));
  if(kind===1)a=a.map((s,i)=>i<11?s:'    '+s.slice(4));
- if(cloak)a=a.map(s=>s.replaceAll('t',cloak===1?'r':cloak===2?'v':'y').replaceAll('u',cloak===1?'R':cloak===2?'V':'Y'));
+ if(cloak)a=a.map(s=>s.replaceAll('t',cloak===1?'r':cloak===2?'v':cloak===4?'B':'y').replaceAll('u',cloak===1?'R':cloak===2?'V':cloak===4?'W':'Y'));
  return a
 }
 function paint(c,id,x,y,scale=1,flip=false){
@@ -62,6 +67,6 @@ function paint(c,id,x,y,scale=1,flip=false){
    c.fillStyle=f;c.fillRect(left+scale*(flip?w-i-1:i),top+j*scale,scale,scale)
  }})
 }
-return {paint,character,art,pets:['otter','duck','fire','starbun','deer']};
+return {paint,character,art,pets:['otter','duck','fire','starbun','deer','ray','pup']};
 })();
 if(typeof module!=='undefined')module.exports=Pixels;

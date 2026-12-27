@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id),W=World,M=Island,P=Pixels,cv=$('world'),c=cv.getContext('2d');
 c.imageSmoothingEnabled=false;
-const scenes=['farm','hall','grove','arena'].map(name=>{
+const scenes=['farm','hall','grove','sea','arena','tidepool'].map(name=>{
  const img=new Image();img.src='art/'+name+'.png';
  img.onerror=()=>{$('status').textContent='地图加载失败。请先解压整个文件夹，再打开游戏。'};
  return img;
@@ -12,7 +12,7 @@ let returning=false;
 let s=M.fresh(), backupUsed=false,storageOK=true,foreign=false;
 try{
  const raw=localStorage.getItem(KEY);
- if(raw)try{const stored=JSON.parse(raw);returning=stored.catches===undefined&&!!(stored.registered||stored.intro);s=M.valid(stored)}catch{
+ if(raw)try{const stored=JSON.parse(raw);returning=(stored.camp===undefined||stored.deep===undefined)&&!!(stored.registered||stored.intro);s=M.valid(stored)}catch{
    backupUsed=true;s=M.valid(JSON.parse(localStorage.getItem(KEY+'bak')));
  }
 }catch{storageOK=false}
@@ -51,15 +51,16 @@ window.addEventListener('storage',e=>{
 });
 function status(t){s.note=t;$('status').textContent=t}
 function commit(t){if(t)status(t);save();render()}
-function stop(){trail=[];target=null;cursor=null;held.clear()}
+function stop(){inn.reset();trail=[];target=null;cursor=null;held.clear()}
 function show(id,title,content,allowClose=true){
  if(mode==='opening'&&!s.intro&&!foreign){s.intro=true;save()}
- const scroll=id==='bridge'&&mode==='bridge'?$('dialog').scrollTop:0;
- stop();mode=id;$('dialog').classList.toggle('wide',id==='bridge');
+ const scroll=(id==='bridge'||id==='seaPuzzle')&&mode===id?$('dialog').scrollTop:0;
+ stop();mode=id;$('dialog').classList.toggle('wide',id==='bridge'||id==='seaPuzzle');
  $('dialog').classList.toggle('cabin',id==='cabin');
  $('dialog').classList.toggle('victory',false);$('layer').hidden=false;
  $('dialog').innerHTML='<div class="bar"><h2 id="caption">'+title+'</h2>'+(allowClose?btn('close','×','close'):'')+'</div>'+content;
- stamp($('dialog'));$('dialog').scrollTop=scroll;
+ $('dialog').classList.toggle('inn',['dining','order','chart','atlas','cupboard','craft','plate','post','cookbook','assistants','guildShop','deck'].includes(id));
+ stamp($('dialog'));$('dialog').scrollTop=scroll;inn.animate(clock,true);
 }
 function win(id,name,body){
  show(id,'恭喜你，通关啦！',
@@ -67,9 +68,12 @@ function win(id,name,body){
    '<div class="winName">'+name+'</div>'+body);
  $('dialog').classList.toggle('victory',true)
 }
+const inn=Inn({get:()=>s,el:$,show,win,btn,row,ico,actions,commit,close,toMap,mode:()=>mode,save,stamp,status});
 const leisure=Leisure({get:()=>s,el:$,show,win,btn,row,ico,actions,commit,burst,mode:()=>mode,go,toMap});
+const ocean=Ocean({get:()=>s,show,win,btn,ico,row,actions,commit,burst,close,go,toMap,startFight:beginFight,mode:()=>mode});
 function close(){
  if(foreign)return;
+ if(mode==='skirmish'&&inn.inCombat()){inn.handle('endDuel');return}
  if(mode==='opening'&&!s.intro){s.intro=true;save()}
  mode='';$('layer').hidden=true;$('dialog').innerHTML='';stop()
 }
@@ -77,27 +81,35 @@ function burst(x=s.x,y=s.y){
  for(let i=0;i<16;i++)evFx.push({x,y:y-12,dx:Math.random()*56-28,dy:-Math.random()*55,life:.45+Math.random()*.45});
 }
 function toMap(m){
+ if(m===3&&(!s.reported||!s.deep.arrived))return;
  if(m===2&&!s.registered){show('pass','新人的第一趟下潜','<p>先到白鸦公会领取冒险证。前台会登记你的名字，并送你一枚白鸦木章。</p>'+actions(btn('registerHere','前往白鸦公会','primary')+btn('close','稍后')));return}
- close();tab=0;evFx=[];s.map=m;[s.x,s.y]=W.spawn[m];buddy={x:s.x-20,y:s.y+2};
- let t=['河岸传来水声。点击田地就能耕种，点击小屋可以布置家具、给自己和伙伴换装。','接待员在中间。调查左侧公告板，查看全部委托。','那口古钟沉默了好久，树心守卫还守在原地。'][m];
+ close();tab=0;evFx=[];s.camp.floor=-1;s.camp.pos=Frontier.origin;s.map=m;[s.x,s.y]=W.spawn[m];buddy={x:s.x-20,y:s.y+2};
+ let t=['河岸传来水声。点击田地就能耕种，点击小屋可以布置家具、给自己和伙伴换装。','接待员在中间。调查左侧公告板，查看全部委托。','那口古钟沉默了好久，树心守卫还守在原地。','荧光菌海 · 点亮三盏引路灯，去月门给露米回信。'][m];
  if(m===2&&!s.entered){s.entered=true;t='土豆竖起耳朵。钟明明没响，石缝里怎么有人在哼歌？'}
+ if(m===3&&s.deep.finale)t='露米收到了回信。你可以补完邮路，或去右下角挑战水母。';
  if(m===2&&s.route>=0)t='风吹过树梢。古钟又响了，林间精灵顺着灯光回到渡口。';
  commit(t)
 }
 function welcomeBack(){
-  show('returning','欢迎回岛，'+esc(s.name),row('bell','<strong>之前的冒险记录已保留。</strong><br>点地图下方的任务条，随时查看下一步。')+
-   '<p>小屋开了家具店，码头有五处新钓点！原有钓鱼总数保留，鱼种从这次开始记录。回忆翻牌已搬到「探险」，可以赢取挂画。</p>'+
-   actions(btn('visitRiver','去钓鱼','primary')+btn('visitHouse','看小屋')+btn('close','继续游玩')))
- }
+  show('returning','欢迎回岛，'+esc(s.name),inn.art('dinner')+
+   '<p>'+(s.reported?'店门口排起了队。看一眼今天的菜单，再决定去哪里。':'先去花园唤醒古钟，回公会交付就能开食堂。')+'</p>'+
+   actions((s.reported?btn('inn','看看订单','primary'):btn('main','继续任务','primary'))+btn('atlas','家园升降梯')+btn('close','自由行动'))+
+   actions(btn('sea','荧光菌海')+btn('visitRiver','去钓鱼')))
+}
 function opening(){
- show('opening','第一章　失声的归途',
-   '<div class="postcard">'+ico('otter',72)+'<div><b>晨露农场 · 第一个清晨</b><p>土豆从草莓丛里钻出来，嘴里叼着一封湿漉漉的信。</p></div></div>'+
-   '<blockquote>“花园的钟停了。没有钟声，留在地下的小家伙们找不到回家的路。你愿意过桥来帮忙吗？”<br> —— 白鸦公会 · 阿梨</blockquote>'+
-   '<p>点金色地点，或跟着下屏的绿色按钮走。第一步，去河对岸的公会。</p>'+
+ show('opening','第一章　失声的归途',inn.art('start')+
+   '<p class="quote">土豆叼来一封湿漉漉的信。<br>“钟声停了。地下的小家伙找不到家了。”</p>'+
    actions(btn('intro','跟土豆去公会','primary')+btn('wander','先逛农场')+btn('save','导入旧存档'))+
-   '<small>轻触开始播放《晨露与回声》，右上角可关闭。</small>')
+   '<p class="muted">点金色地名或绿色按钮，土豆会带路。右上角可关音乐。</p>')
 }
 function guide(){
+ if(s.map===0&&s.reported&&s.camp.marks.every(Boolean)&&!s.camp.ending)return ['drake','雪山的客人','食堂门口多了一串爪印。','finalDish','招待它'];
+ if(s.map===0&&s.reported&&(s.focus<0||s.items[s.focus+1])){
+  const a=s.camp;
+  if(a.orders.length&&a.orders.every(o=>o.done))return ['home','今日已打烊 · +'+a.tonight+' 金币','明天有新客人。也可以趁有体力去野外走走。','bed','睡到明天'];
+  return ['pot','欧克食堂 · 第 '+a.day+' 天',a.orders.length?'今日进账 '+a.tonight+' · 已接待 '+a.orders.filter(o=>o.done).length+' / '+a.orders.length+' 桌':'先看看客人想吃什么，再准备食材。','inn','看订单']
+ }
+ if(s.map===3)return ocean.guide();
  const hall=()=>s.map===1?'clerk':s.map===0?'guild':'homeward';
  const ready=M.jobs.some((j,i)=>!s.claimed[i]&&j[2](s));
  if(!s.registered)return s.map===1?['book','在前台登记','长耳朵的接待员在正中间。告诉她你的名字。','clerk','登记入会']:['book','土豆捎来的信','去右边的木桥。点击金色地名或绿色按钮就能自动走过去。','guild','过桥去公会'];
@@ -129,9 +141,12 @@ function guide(){
  return ['book','公会的十份委托','已交付 '+s.claimed.filter(Boolean).length+' / 10 份。点手册中的「前往」找缺少的收集品。','jobs','查看委托']
 }
 function phase(){
+ if(s.map===3)return '第二章';
  return !s.registered?'1 入会':!s.scanned?'2 调查':s.route<0?'3 唤钟':!s.reported?'4 交付':'自由探索'
 }
 function journal(){
+ if(inn.wild()){inn.handle('chart');return}
+ if(s.map===3){ocean.log();return}
  const stages=[
   [s.registered,'过桥入会','在白鸦公会正中的前台登记。'],
   [s.scanned,'初探垂根花园','在花园中央调查古钟，拾取借声海螺。'],
@@ -140,7 +155,7 @@ function journal(){
   [s.claimed.every(Boolean),'一封迟到的信','完成十份委托，读到来自下一层的消息。']
  ];
  show('journal','冒险日志 · 失声的归途',stages.map(([yes,h,t])=>row(yes?'star':'book','<strong>'+h+'</strong><em>'+t+'</em>',yes?'✓':'')).join('')+
- '<p class="lead">下一步　'+guide()[2]+'</p>'+actions(btn('main',guide()[4],'primary')+(s.scanned?btn('choices','花园路线'):'')+btn('jobs','委托板')))
+ '<p class="lead">下一步　'+guide()[2]+'</p>'+actions(btn('main',guide()[4],'primary')+(s.scanned?btn('choices','花园路线'):'')+btn('jobs','委托板')+btn('sea','荧光菌海')+btn('post','雪山来信')))
 }
 let plotSignature='',guideSignature='';
 function drawPlots(force=false){
@@ -167,7 +182,7 @@ function drawPlots(force=false){
  }
 }
 function refreshGuide(){
- if(mode||fight||s.map!==0)return;
+ if(mode||fight||inn.wild()||s.map!==0)return;
  drawPlots();
  const sig=guide().join();
  if(sig!==guideSignature){if(tab===0)render();else questButton()}
@@ -180,47 +195,59 @@ function questButton(){
  const g=guide(),root=$('quest');
  root.hidden=!!fight;
  if(fight)return;
- root.innerHTML='<span>◆ '+phase()+'</span><strong>'+(tab===0?(s.reported?'阿比斯岛 · 白鸦委托 '+s.claimed.filter(Boolean).length+'/10':'第一章 · 失声的归途'):g[1])+'</strong><em>查看引导 ›</em>';
+ root.innerHTML='<span>◆ '+phase()+'</span><strong>'+(s.map===3?'倒悬的星星 · '+Depths.count(s)+'/6 盏灯':tab===0?(s.reported?'阿比斯岛 · 白鸦委托 '+s.claimed.filter(Boolean).length+'/10':'第一章 · 失声的归途'):g[1])+'</strong><em>查看引导 ›</em>';
+ if(s.reported&&s.map===0)root.innerHTML='<span>◆ 第 '+s.camp.day+' 天</span><strong>体力 '+s.camp.energy+' / '+Frontier.maxEnergy(s.camp)+'　·　'+(inn.memo()||'雪邮票 '+s.camp.marks.filter(Boolean).length+'/3')+'</strong><em>冒险日志 ›</em>';
  guideSignature=g.join()
 }
 
 function tags(){
+ const extras=s.map===0?[['atlas','升降梯',51,12],['bed','睡觉',10,25]]:s.map===1?[['guildShop','公会商店',69,67],['construct','工坊',30,67]]:s.map===2||s.map===3?[['atlas','野外探索',51,92]]:[];
  const next=guide()[3];
  $('tags').innerHTML=W.spots[s.map].filter(t=>!/^p\d$/.test(t.id)).map(t=>{
-  let offset={pond:23,house:26,garden:s.map===0?30:12,guild:13,clerk:48,friend:33,boss:41,herb:28,jobs:30,sell:42,bell:58,stones:46}[t.id]||13;
+  let offset={mirror:44,cargo:44,gate:60,jelly:40,pool:34,pond:23,house:26,garden:s.map===0?30:12,guild:13,clerk:48,friend:33,boss:41,herb:28,jobs:30,sell:42,bell:58,stones:46}[t.id]||13;
   let label=t.id==='bell'&&s.route>=0?'回响古钟':t.name;
   return '<button class="tag '+(t.id===next?'next':'')+'" data-a="go:'+t.id+'" data-spot="'+t.id+'" style="left:'+t.x/4.8+'%;top:'+Math.max(8,(t.y-offset)/2.36)+'%">'+(t.id===next?'◆ ':'')+label+'</button>'
  }).join('');
+ if(s.map===0&&s.reported)extras.push(['inn','欧克食堂',39,30]);
+ $('tags').innerHTML+=extras.map(([id,name,l,t])=>'<button class="tag aux '+(id==='inn'?'next':'')+'" data-a="'+id+'" style="left:'+l+'%;top:'+t+'%">'+name+'</button>').join('');
  promptNear=''
 }
 function render(){
- const b=!!fight;questButton();drawPlots(true);
- $('tags').hidden=b;$('fightHud').hidden=!b;$('nav').hidden=b;
- document.querySelectorAll('.hud').forEach(el=>el.hidden=b);
+ const b=!!fight,out=inn.wild();window.oukFloorMusic(out?s.camp.floor!==0:s.map===3);
+ $('campBar').hidden=!out;$('quest').hidden=b;$('plots').hidden=out;
+ if(!out){questButton();drawPlots(true)}
+
+ $('tags').hidden=b||out;$('fightHud').hidden=!b;$('nav').hidden=b;
+ document.querySelectorAll('.hud').forEach(el=>el.hidden=b||out&&el.classList.contains('finance'));
  $('place').textContent=W.maps[s.map];$('gold').textContent=s.coins;
  $('status').textContent=storageOK?s.note:'本机存档不可用，请用右上角「存档」导出备份。';
  $('keyhint').textContent=b?'WASD 移动　 K / 空格 闪避　 R 恢复　 Esc 暂停':'方向键 / WASD 移动　 E 互动　 空格快捷行动　 Esc 返回';
+ if(out){inn.panel();return}
  if(b){
-  $('page').innerHTML='<div class="battle">'+ico('sword',44)+'<div><h2>树心试炼 · '+(fight.gentle?'轻松':'标准')+'</h2><p>自动射击 · 离开橙色瞄准线</p></div>'+btn('dash','K　闪避','primary')+btn('heal','R　恢复')+btn('retreat','撤离')+'</div>';
+  $('foe').textContent=fight.sea?'潮汐水母':'树心守卫';
+  $('health').max=fight.sea?108:84;
+  $('page').innerHTML='<div class="battle">'+ico('sword',44)+'<div><h2>'+(fight.sea?'潮汐试炼':'树心试炼')+' · '+(fight.gentle?'轻松':'标准')+'</h2><p>自动射击 · '+(fight.sea?'穿过绿色缺口':'离开橙色瞄准线')+'</p></div>'+btn('dash','K　闪避','primary')+btn('heal','R　恢复')+btn('retreat','撤离')+'</div>';
   $('status').textContent=(s.items[3]?'守树之心 +1 生命　':'')+'脚边白点是受击中心。点击地面移动，K 闪避，R 恢复。';
   stamp($('page'));return
  }
  tags();
- $('nav').innerHTML=[0,5,1,2,3,4].map(i=>btn('tab:'+i,ico(tabIcons[i],24)+labels[i],i===tab?'on':'')).join('');
+ $('nav').innerHTML=[0,5,1,2,3,4].map(i=>btn('tab:'+i,ico(tabIcons[i],24)+labels[i],i===tab?'on':'')).join('')+btn('inn',ico('pot',24)+'食堂');
  let page='';
  if(tab===0){
    let [ic,h,t,,go]=guide();
-   page=banner(ic,h,t,btn('main',go+' ›','primary')+(s.map===0?btn('seed',ico(M.crops[s.crop][3])+M.crops[s.crop][0]+' ▾')+cropsMenu():btn('go:farm','回农场'))+(s.scanned&&guide()[3]!=='choices'?btn('choices','探险路线','subtle'):''))
+   page=banner(ic,h,t,btn('main',go+' ›','primary')+(s.map===0?btn('seed',ico(M.crops[s.crop][3])+M.crops[s.crop][0]+' ▾')+cropsMenu()+(s.deep.charges?btn('hourglass','催熟 ×'+s.deep.charges,'subtle'):''):s.map===3?btn('visitHouse','回小屋'):btn('go:farm','回农场'))+(s.map===3?btn('deepLog','第二章日志','subtle'):s.scanned&&guide()[3]!=='choices'?btn('choices','探险路线','subtle'):''))
  }
- if(tab===1)page='<div class="between"><b>收成 · 点击切换种子</b>'+btn('album','鱼类手册 '+Life.count(s)+'/15','subtle')+btn('seed','种子袋','subtle')+'</div><div class="items">'+M.crops.map((a,i)=>btn('seed:'+i,ico(a[3],26)+a[0]+' ×'+s.bag[i],i===s.crop?'on':'',i===5&&!s.scanned)).join('')+'</div>';
- if(tab===2)page=banner('buddy',M.pets[s.pet][0]+'　'+('♥'.repeat(Math.min(5,1+s.feed[s.pet]))),M.pets[s.pet][2],btn('petmenu','切换伙伴 '+s.friends.filter(Boolean).length+'/5','primary')+btn('feed','喂食')+btn('visitHouse','小屋商城','subtle'));
- if(tab===3)page=banner('me',esc(s.name)+'　'+(s.registered?M.grade(s)+'级 · '+(s.reported?M.paths[s.route]:'见习冒险家'):'尚未登记'),'公会经验 '+M.xp(s)+'　完成 '+s.claimed.filter(Boolean).length+' / 10 份委托',btn('jobs','冒险手册','primary')+btn('profile','角色外观')+btn('checkin','去前台'));
- if(tab===4)page=banner('shell','古代遗物　'+s.items.filter(Boolean).length+' / 5',s.items.some(Boolean)?'已获得 · '+M.items.filter((_,i)=>s.items[i]).map(a=>a[0]).join('、'):'调查花园古钟，找到第一件遗物。',btn('relics','看效果','primary')+btn('choices','探险路线'));
+ if(tab===1)page='<div class="between"><b>收成 · 点击切换种子</b>'+btn('album','鱼类手册 '+Life.count(s)+'/15','subtle')+btn('cupboard','食材与材料','subtle')+btn('seed','种子袋','subtle')+'</div><div class="items">'+M.crops.map((a,i)=>btn('seed:'+i,ico(a[3],26)+a[0]+' ×'+s.bag[i],i===s.crop?'on':'',i===5&&!s.scanned)).join('')+'</div>';
+ if(tab===2)page=banner('buddy',M.pets[s.pet][0]+'　'+('♥'.repeat(Math.min(5,1+s.feed[s.pet]))),M.pets[s.pet][2],btn('petmenu','切换伙伴 '+s.friends.filter(Boolean).length+'/7','primary')+btn('feed','喂食')+btn('assistants','野外助手')+btn('visitHouse','小屋商城','subtle'));
+ if(tab===3)page=banner('me',esc(s.name)+'　'+(s.registered?M.grade(s)+'级 · '+(s.reported?M.paths[s.route]:'见习冒险家'):'尚未登记'),'公会经验 '+M.xp(s)+'　完成 '+s.claimed.filter(Boolean).length+' / 10 份委托',btn('jobs','冒险手册','primary')+btn('profile','角色外观')+btn('guildShop','商店抽卡')+btn('construct','工坊')+btn('checkin','去前台'));
+ if(tab===4)page=banner('shell','古代遗物　'+s.items.filter(Boolean).length+' / 7',s.items.some(Boolean)?'已获得 · '+M.items.filter((_,i)=>s.items[i]).map(a=>a[0]).join('、'):'调查花园古钟，找到第一件遗物。',btn('relics','看效果','primary')+btn('choices','探险路线'));
  if(tab===5){
    const [icon,,,,call]=guide();
-   page=s.scanned?banner('bell','第一层 · 垂根花园','双灯迷径 '+s.lights+'/3　·　'+(s.route<0?'古钟等待唤醒':'古钟已修复')+'<br>第二层 · 荧光菌海尚未开放',
-    btn('visit','去渡口','primary')+btn('visitecho','回响石阵')+btn('choices','全部路线','subtle')+btn('cards','回忆翻牌','subtle')+btn('tale','奇遇 '+s.tales.filter(Boolean).length+'/3','subtle')):
-    banner(icon,'第一层 · 垂根花园',s.registered?'先调查古钟，再选择种花、石阵或双灯渡口。':'先加入白鸦公会，拿到冒险证就能下潜。',btn('main',call+' ›','primary')+btn('journal','查看引导')+btn('cards','回忆翻牌','subtle'));
+   page=s.map===3?banner('glass','第二层 · 荧光菌海','引路灯 '+Depths.count(s)+'/6　回响 '+s.deep.echo+' 道<br>试炼可选，收集三盏灯即可回信。',
+    btn('atlas','升降梯','primary')+btn('deepLog','第二章日志')+btn('go:mirror','折光镜')+btn('go:cargo','浮箱台')+btn('go:jelly','潮汐试炼','subtle')+btn('go:garden','回花园','subtle')):
+   s.scanned?banner('bell','第一层 · 垂根花园','双灯迷径 '+s.lights+'/3　·　'+(s.route<0?'古钟等待唤醒':'古钟已修复')+'<br>第二层 · '+(s.reported?'荧光菌海已开放':'交付古钟任务后开放'),
+    btn('atlas','升降梯','primary')+btn('sea','荧光菌海')+btn('visit','去渡口')+btn('visitecho','回响石阵')+btn('choices','全部路线','subtle')+(s.camp.memories?btn('cards','回忆翻牌','subtle'):'')+(s.pendingTale!==-1||s.tales.some(Boolean)?btn('tale','纪念品','subtle'):'')):
+    banner(icon,'第一层 · 垂根花园',s.registered?'先调查古钟，再选择种花、石阵或双灯渡口。':'先加入白鸦公会，拿到冒险证就能下潜。',btn('main',call+' ›','primary')+btn('journal','查看引导')+btn('atlas','升降梯'));
  }
  $('page').innerHTML=page;stamp($('page'));stamp($('nav'))
 }
@@ -237,7 +264,7 @@ function jobs(){
  M.jobs.map(([n,d,p,x],i)=>row(s.claimed[i]?'star':'book','<strong>'+n+'</strong><em>'+d+'</em>',s.claimed[i]?'已交付':p(s)?btn('checkin','交付','subtle'):btn('track:'+i,'前往 · '+x,'subtle'))).join('')+actions(btn('checkin','前往公会前台','primary')))
 }
 function menuProfile(){
- show('profile','冒险家外观','<div class="row">'+ico('me',60)+'<input id="person" maxlength="10" aria-label="名字" value="'+esc(s.name)+'"></div><p>种族</p>'+actions(['狐族','兔族','猫族'].map((t,i)=>btn('race:'+i,ico('race'+i,30)+t,s.race===i?'on':'')).join(''))+'<p>披风</p>'+actions(['松石绿','珊瑚红','星辉紫','白鸦金'].map((t,i)=>btn('cape:'+i,t,s.cloak===i?'on':'',i===2&&!s.items[2]||i===3&&M.grade(s)!=='D')).join(''))+'<p class="muted">破解回响石阵获得星纹镜，可解锁星辉紫。晋升 D 级可穿白鸦金披风。</p>'+actions(btn('apply','保存形象','primary')))
+ show('profile','冒险家外观','<div class="row">'+ico('me',60)+'<input id="person" maxlength="10" aria-label="名字" value="'+esc(s.name)+'"></div><p>种族</p>'+actions(['狐族','兔族','猫族'].map((t,i)=>btn('race:'+i,ico('race'+i,30)+t,s.race===i?'on':'')).join(''))+'<p>披风</p>'+actions(['松石绿','珊瑚红','星辉紫','白鸦金','潮蓝'].map((t,i)=>btn('cape:'+i,t,s.cloak===i?'on':'',i===2&&!s.items[2]||i===3&&M.grade(s)!=='D'||i===4&&!Depths.boss(s))).join(''))+'<p class="muted">破解回响石阵获得星纹镜，可解锁星辉紫。晋升 D 级可穿白鸦金披风。击败潮汐水母解锁潮蓝。</p>'+actions(btn('apply','保存形象','primary')))
 }
 function choices(){
  if(!s.scanned){show('intro','沉默的铜钟','<p>完成公会登记后，进入垂根花园。调查中央的铜钟，找回失去的声音。</p>'+actions(btn('main','前往目标','primary')));return}
@@ -264,27 +291,28 @@ function sayFriends(){
  [2,3,4].map(i=>{let a=M.pets[i],j=a[3];return row(P.pets[i],'<strong>'+a[0]+'</strong><em>'+a[4]+'</em>',s.friends[i]?'已结伴':btn('tame:'+i,'送'+M.crops[j][0],'',!s.bag[j]||(i===4&&s.route<0))) }).join('')+actions(btn('go:farm','回农场耕种')))
 }
 function seedMenu(){
- show('seeds','选择种子','<p>种子可以重复使用。点击空地播种，再点一次浇水。成长时间按现实秒数计算。</p>'+M.crops.map(([name,time,price,ic],i)=>row(ic,'<strong>'+name+(s.grown[i]?' ✓':'')+'</strong><em>'+time+' 秒 · 售价 '+(price+(s.items[4]?3:0))+' 金币</em>',btn('seed:'+i,i===5&&!s.scanned?'调查古钟':i===s.crop?'已选':'选择',i===s.crop?'on':'',i===5&&!s.scanned))).join(''));
+ show('seeds','选择种子','<p>种子可以重复使用。点击空地播种，再点一次浇水。成长时间按现实秒数计算。</p>'+M.crops.map(([name,time,price,ic],i)=>row(ic,'<strong>'+name+(s.grown[i]?' ✓':'')+'</strong><em>'+time+' 秒 · 售价 '+(price+M.bonus(s))+' 金币</em>',btn('seed:'+i,i===5&&!s.scanned?'调查古钟':i===s.crop?'已选':'选择',i===s.crop?'on':'',i===5&&!s.scanned))).join(''));
 }
 function interact(id){
  if(fight||mode)return;
  stop();
  if(/^p[0-5]$/.test(id)){let i=+id[1];const before=s.harvest;const t=M.tend(s,i);if(s.harvest>before)burst();commit(t);return}
  switch(id){
+ case 'mirror':case 'cargo':case 'gate':case 'pool':case 'jelly':ocean.handle(id);break;
  case 'house':leisure.cabin();break;
  case 'farm':case 'guild':case 'garden':toMap({farm:0,guild:1,garden:2}[id]);break;
  case 'clerk':register();break;
  case 'jobs':jobs();break;
  case 'sell':{
-   const value=s.bag.reduce((x,q,i)=>x+q*(M.crops[i][2]+(s.items[4]?3:0)),0);
-   show('sell','晨露收购站','<p>整批售出可获得 '+value+' 枚金币。'+(s.items[4]?'金穗钱袋已生效，每株多 3 金币。':'银铃花可以留作献花。')+'</p>'+s.bag.map((q,i)=>q?row(M.crops[i][3],M.crops[i][0]+' × '+q,btn('sell:'+i,'售出 1 株')):'').join('')+actions(btn('all','全部售出','primary',!value)+btn('shop','公会补给')));break
+   const value=s.bag.reduce((x,q,i)=>x+q*(M.crops[i][2]+M.bonus(s)),0);
+   show('sell','晨露收购站','<p>整批售出可获得 '+value+' 枚金币。'+(M.bonus(s)?'遗物加成，每株多 '+M.bonus(s)+' 金币。':'银铃花可以留作献花。')+'</p>'+s.bag.map((q,i)=>q?row(M.crops[i][3],M.crops[i][0]+' × '+q,btn('sell:'+i,'售出 1 株')):'').join('')+actions(btn('all','全部售出','primary',!value)+btn('shop','公会补给')));break
  }
  case 'pond':leisure.river();break;
  case 'bell':
    if(!s.scanned){
     s.scanned=true;s.items[0]=true;s.runes=Array.from({length:4},()=>Math.floor(Math.random()*3));if(s.runes.every(n=>n===s.runes[0]))s.runes[3]=(s.runes[0]+1)%3;s.crop=5;
     burst();commit('捡到了借声海螺和银铃花种子！');
-    show('found','钟底有一枚海螺','<p>你凑近铜钟，里面传来几十年前的低语。</p><p>「有人系上鲜花，有人倒放钟声，还有两个小家伙，隔着一条暗河给彼此点灯。」</p>'+row('shell','获得　借声海螺')+row('bellflower','解锁　银铃花种子')+actions(btn('choices','查看三种方法','primary')));return
+    show('found','钟底有一枚海螺',inn.art('bell')+'<p>「有人系上鲜花，有人倒放钟声，还有两个小家伙，隔着一条暗河给彼此点灯。」</p>'+row('shell','获得　借声海螺')+row('bellflower','解锁　银铃花种子')+actions(btn('choices','查看三种方法','primary')));return
    }
    if(s.bag[5]&&!s.items[1]){
     show('flower','银铃花在风中摇曳','<p>把一朵银铃花系在钟舌上，让风替你敲响它吗？</p>'+actions(btn('offer','献上一朵','primary')+btn('choices','其他方法')));return
@@ -406,8 +434,9 @@ function beginFight(gentle=false){
  close();fight=W.fight(s,gentle);evFx=[];render()
 }
 function endFight(result){
- let t=fight.time,gentle=fight.gentle;
+ let t=fight.time,gentle=fight.gentle,sea=fight.sea;
  fight=null;stop();render();
+ if(sea){ocean.battleEnd(result,gentle,t);return}
  if(result==='win'){
   const field=gentle?'gentleBest':'best';s[field]=s[field]?Math.min(s[field],Math.ceil(t*100)):Math.ceil(t*100);
   const record='树心守卫 · '+(gentle?'轻松':'标准')+' · '+(Math.ceil(t*100)/100).toFixed(2)+' 秒';
@@ -421,13 +450,18 @@ function endFight(result){
 }
 function pause(){
  if(!fight||foreign)return;
- show('paused','试炼已暂停','<p>蓝色和橙色光球都会造成伤害。点击地图走位，或用方向键移动。</p>'+actions(btn('close','继续','primary')+btn('retreat','撤离')),false)
+ show('paused','试炼已暂停', (fight.sea?'<p>提前走进薄荷色缺口，注意水母发射的追波。</p>':'<p>蓝色和橙色光球都会造成伤害。点击地图走位，或用方向键移动。</p>')+actions(btn('close','继续','primary')+btn('retreat','撤离')),false)
 }
 function openSaves(){
- show('save','旅途存档','<p>'+esc(s.name)+' · '+W.maps[s.map]+' · '+M.grade(s)+' 级</p><p>游戏在当前浏览器自动保存。换设备、卸载扩展、更换文件位置或更新版本前，请先导出一份备份。</p><p class="muted">导入前会校验存档并请你确认。直接打开的网页版与扩展版各用各的存档。</p>'+actions(btn('export','导出存档','primary')+btn('import','导入备份'))+actions(btn('reset','重新开始','danger')))
+ show('save','旅途存档','<p>'+esc(s.name)+' · '+(inn.wild()?Frontier.floors[s.camp.floor]:W.maps[s.map])+' · '+M.grade(s)+' 级</p><p>游戏在当前浏览器自动保存。换设备、卸载扩展、更换文件位置或更新版本前，请先导出一份备份。</p><p class="muted">导入前会校验存档并请你确认。直接打开的网页版与扩展版各用各的存档。</p>'+actions(btn('export','导出存档','primary')+btn('import','导入备份'))+actions(btn('reset','重新开始','danger')))
 }
 function help(){
- show('help','初到阿比斯岛','<p>点击地点标签或下屏绿色按钮，角色会自动走过去。也能用 WASD / 方向键移动，E 就近互动。Esc 关闭窗口。</p><p>① 认准地图上的金色标签，从农场右侧过桥，找公会前台登记。<br>② 在垂根花园调查古钟，可种花、解石阵或过双灯渡口。<br>③ 回公会提交委托，解锁职称。<br>④ 探索另外两条路线、收集 5 只精灵，累计 200 经验晋升 D 级。</p><p>点农田依次播种、浇水、收获。种子免费。背包选种，公会卖菜。小屋可以预览、购买家具，给你和伙伴换装。</p><p>点地图下方的任务条随时查看剧情目标。空格执行主目标。双灯迷径用方向键移动，空格切换。浮标进入绿区点提竿或按空格，浅滩停住等你。背包看鱼类手册。「探险」可玩回忆翻牌和双灯迷径。调查古钟后，去「探险」找三件奇遇纪念品。若选择战斗，K 闪避，R 喝药。</p>'+actions(btn('journal','查看当前任务','primary')+btn('opening','重读来信')))
+ show('help','岛上手册',row('bell','<strong>第一章 · 唤钟</strong>公会登记 → 花园调查古钟 → 任选一条路线 → 回公会交付。种花就能通关。')+
+  row('pot','<strong>E 级 · 开店</strong>点食堂跟踪订单。种菜、垂钓或下潜找食材。睡觉会更换客人，浇过的地也会成熟。')+
+  row('ray','<strong>第二章 · 回信</strong>在荧光菌海任选三关，去月门回信，解锁雪灯山脊。两个首领都可跳过。')+
+  row('letter','<strong>第三章 · 雪山客人</strong>升降梯选层，找三座红邮筒。采集、对战有机会遇到奇遇。')+
+  '<p class="muted">点地图行走，或 WASD / 方向键移动。E 互动，M 看野外地图，Esc 返回。战斗试炼 K 闪避，R 回复。冒险前记得买球。</p>'+
+  actions(btn('atlas','升降梯','primary')+(inn.wild()?btn('backFarm','回家'):btn('journal','主线日志')+btn('opening','重读来信'))))
 }
 let pending;
 $('file').onchange=async e=>{
@@ -439,8 +473,8 @@ $('file').onchange=async e=>{
   if(!W.walk(input.map,input.x,input.y))throw Error('存档位置无效');
   if(mode!=='save')return;
   pending=input;
-  show('import','确认导入？','<p>即将使用 '+esc(input.name)+' 在'+W.maps[input.map]+'的记录替换当前进度。请先确保已备份当前存档。</p>'+actions(btn('accept','确认替换','danger')+btn('close','取消')))
- }catch{show('error','无法导入','<p>未找到有效的 0.1、0.2 或 0.3 版存档，原有进度已保留。</p>'+actions(btn('save','返回')))}
+  show('import','确认导入？','<p>即将使用 '+esc(input.name)+' 在'+(input.camp.floor>=0?Frontier.floors[input.camp.floor]:W.maps[input.map])+'的记录替换当前进度。请先确保已备份当前存档。</p>'+actions(btn('accept','确认替换','danger')+btn('close','取消')))
+ }catch{show('error','无法导入','<p>未找到有效的 0.1 至 0.5 版存档，原有进度已保留。</p>'+actions(btn('save','返回')))}
 };
 function action(a){
  if(foreign){if(a==='reload')location.reload();return}
@@ -452,7 +486,10 @@ function action(a){
   if(act==='pause'){pause();return}
   if(act!=='close')return
  }
- if(leisure.handle(act,i))return;
+ if(inn.handle(act,i))return;
+ if(inn.wild()&&act==='journal'){inn.handle('chart');return}
+ if(inn.wild()&&act==='main'){inn.handle('inspect');return}
+ if(ocean.handle(act,i)||leisure.handle(act,i))return;
  switch(act){
  case 'close':close();break;
  case 'tab':tab=i;render();break;
@@ -471,7 +508,10 @@ function action(a){
    }
  case 'track':{
   if(!s.registered){action('checkin');break}
-  if(i<3){action('main');break}
+  if(i<3){
+    if(M.jobs[i][2](s)){action('checkin');break}
+    action('main');break
+  }
   if(i===6||i===8){if(s.scanned)choices();else action('main');break}
   const dest={3:[0,'field'],4:[0,'pond'],5:[2,'friend'],7:[0,'field'],9:[1,'sell']}[i];
   close();if(s.map!==dest[0])toMap(dest[0]);
@@ -495,11 +535,11 @@ function action(a){
  case 'registerHere':toMap(1);go('clerk');break;
  case 'checkin':if(s.map!==1)toMap(1);go('clerk');break;
  case 'main':{
-   const id=guide()[3];if(tab!==0){tab=0;render()}
+   const id=guide()[3];if(['inn','bed','finalDish'].includes(id)){inn.handle(id);break}if(tab!==0){tab=0;render()}
    if(id==='choices'){choices();break}
    if(id==='homeward'){action('checkin');break}
    if(id==='chest'||id==='jobs'){action(id);break}
-   if(id==='letter'){show('letter','第一章 · 一封寄往地表的信','<p>这封信夹在你那十份委托之间。纸张微微发潮，边缘长着一圈银铃花。</p><p>「钟响了。谢谢你，我们已经听见了。」</p><p>「还有一件事。你说你住在最上层，可我抬头看了好久，明明看见你种的草莓挂在星空下面。」</p><p class="muted">寄件处 · 荧光菌海　　第一章 · 完</p>'+actions(btn('close','留在岛上','primary')));return}if(/^p[0-5]$/.test(id)&&s.focus===0){s.crop=5;render()}
+   if(id==='letter'){show('letter','第一章 · 一封寄往地表的信','<p>这封信夹在你那十份委托之间。纸张微微发潮，边缘长着一圈银铃花。</p><p>「钟响了。谢谢你，我们已经听见了。」</p><p>「还有一件事。你说你住在最上层，可我抬头看了好久，明明看见你种的草莓挂在星空下面。」</p><p class="muted">寄件处 · 荧光菌海　　第一章 · 完</p>'+actions(btn('sea','追寻来信','primary')+btn('close','留在岛上')));return}if(/^p[0-5]$/.test(id)&&s.focus===0){s.crop=5;render()}
    go(id);break
  }
  case 'choices':choices();break;
@@ -520,13 +560,13 @@ function action(a){
  case 'jobs':jobs();break;
  case 'join':
   s.name=$('person').value.trim()||s.name;s.registered=true;close();burst();commit('领取 F 级冒险证！去垂根花园调查古钟。');
-  show('story','阿梨递给你一枚木章',row('bell','<strong>失声的归途 · 调查古钟</strong>')+'<p>“每到傍晚，我都会敲钟叫小精灵回家。昨夜雾太大，我只听见了一声，很轻，像是有人在下面答我。”</p><p>阿梨指向公会右侧的木门。穿过去，找树根下那口大钟。</p>'+actions(btn('main','去垂根花园','primary')+btn('close','先留在这里')));break;
+  show('story','阿梨递给你一枚木章',inn.art('bell')+'<p class="quote">“去树根下看看吧。昨夜，有人在钟里答了我一声。”</p>'+actions(btn('main','去垂根花园','primary')+btn('close','先留在这里')));break;
  case 'turnin':{
    const before=M.grade(s),earned=M.collect(s),after=M.grade(s);close();burst();commit('交付了 '+earned.length+' 份委托，收到了 '+earned.length*10+' 枚金币。');
    if(earned.length&&s.claimed.every(Boolean)){win('result','第一章 · 失声的归途　10/10',row('book','获得 '+earned.length*10+' 金币。公会经验 '+M.xp(s)+'。有一封信在等你。')+actions(btn('main','拆开信件','primary')+btn('close','稍后再看')));break}
    show('result',before===after?'委托完成':'晋升 '+after+' 级！',row('me','<strong>'+esc(s.name)+' · '+(s.reported?M.paths[s.route]:'见习冒险家')+'</strong>公会经验 '+M.xp(s))+
     '<p>'+ (after==='F'?'让古钟重新响起，领取首个职称。':after==='E'?'这是你的第一枚青铜徽章。继续完成委托，累计 200 经验可升到 D 级。':'正式冒险家，白鸦金披风已解锁！在公会页修改外观。交付全部十份委托可拆开一封来信。')+'</p>'+
-    actions(btn('jobs','查看手册')+btn('go:farm','带伙伴回家','primary')));break
+    actions((s.reported?btn('inn','开食堂','primary')+btn('sea','前往第二层'):'')+btn('jobs','查看手册')+btn('go:farm','带伙伴回家')));break
  }
  case 'profile':menuProfile();break;
  case 'apply':case 'race':case 'cape':
@@ -534,12 +574,13 @@ function action(a){
   if(act==='race')s.race=i;if(act==='cape')s.cloak=i;
   commit('冒险家的新形象已保存。');if(act==='apply')close();else menuProfile();break;
  case 'relics':
-  show('relics','遗物 · 不用装备',M.items.map(([name,info,id,hint],j)=>row(s.items[j]?id:'book','<strong>'+name+'</strong><em>'+(s.items[j]?info:hint)+'</em>',s.items[j]?btn('use:'+j,['听回响','去农场',s.items[4]?'换披风':'找密匣','去收获','去卖菜'][j],'subtle'):'')).join('')+actions(btn('choices','探险路线','primary')));break;
+  show('relics','遗物 · 不用装备',M.items.map(([name,info,id,hint],j)=>row(s.items[j]?id:'book','<strong>'+name+'</strong><em>'+(s.items[j]?info:hint)+'</em>',s.items[j]?btn('use:'+j,['听回响','去农场',s.items[4]?'换披风':'找密匣','去收获','去卖菜','催熟','去卖菜'][j],'subtle'):'')).join('')+actions(btn('choices','探险路线','primary')));break;
  case 'use':
   if(i===0){if(s.map!==2)toMap(2);go('stones')}
   if(i===1||i===3){toMap(0);status(i===1?'云雨石 · 有旱地时点「唤雨」，也可直接点一块旱地。':'守树之心 · 收获时，每块田自动多得一株。')}
   if(i===2){if(s.items[4])menuProfile();else action('chest')}
-  if(i===4){if(s.map!==1)toMap(1);go('sell')}
+  if(i===5){ocean.handle('hourglass')}
+  if(i===4||i===6){if(s.map!==1)toMap(1);go('sell')}
   break;
  case 'petmenu':
   show('pets','伙伴图鉴',M.pets.map(([n,d,info,,hint],j)=>row(P.pets[j],'<strong>'+n+'</strong><em>'+(s.friends[j]?info:hint)+'</em>',s.friends[j]?btn('pet:'+j,j===s.pet?'同行中':'同行',j===s.pet?'on':''):'')).join(''));break;
@@ -560,9 +601,9 @@ function action(a){
   let total=0;
   for(let j=0;j<6;j++){
    const count=act==='all'?s.bag[j]:j===i&&s.bag[j]?1:0;
-   s.bag[j]-=count;s.sold+=count;total+=count*(M.crops[j][2]+(s.items[4]?3:0));
+   s.bag[j]-=count;s.sold+=count;total+=count*(M.crops[j][2]+M.bonus(s));
   }
-  s.coins+=total;close();commit('卖出作物，收入 '+total+' 枚金币。'+(s.items[4]?'含金穗钱袋加成，每株 +3。':''));interact('sell');break
+  s.coins+=total;close();commit('卖出作物，收入 '+total+' 枚金币。'+(M.bonus(s)?'含遗物加成，每株 +'+M.bonus(s)+'。':''));interact('sell');break
  }
  case 'shop':show('shop','公会补给','<p>每份 20 金币。给伙伴带点心，也可以自己种。</p>'+M.crops.slice(0,5).map((a,k)=>row(a[3],a[0],btn('buy:'+k,'买 1 份','',s.coins<20))).join(''));break;
  case 'buy':if(s.coins>=20){s.coins-=20;s.bag[i]++;close();commit('买到了'+M.crops[i][0]+' × 1。')}break;
@@ -574,7 +615,7 @@ function action(a){
  }
  case 'import':$('file').click();break;
  case 'reset':show('reset','确认清空当前进度？','<p>建议先导出存档。确认后会从晨露农场重新开始。</p>'+actions(btn('clear','清空并重来','danger')+btn('close','取消')));break;
- case 'accept':case 'clear':close();s=act==='accept'?pending:M.fresh();tab=0;leisure.reset();buddy={x:s.x-20,y:s.y};commit();if(!s.intro)opening();else if(s.registered)welcomeBack();break;
+ case 'accept':case 'clear':close();s=act==='accept'?pending:M.fresh();tab=0;leisure.reset();buddy={x:s.x-20,y:s.y};commit();if(!s.intro)opening();else if(s.registered&&!inn.wild())welcomeBack();break;
  }
 }
 document.addEventListener('click',e=>{
@@ -597,6 +638,7 @@ function point(e){
 cv.onpointerdown=e=>{
  if(mode)return;
  const p=point(e);
+ if(inn.wild()){inn.point(p);return}
  if(fight){cursor=p;cv.setPointerCapture?.(e.pointerId);return}
  let z=W.spots[s.map].find(t=>/^p\d$/.test(t.id)?Math.abs(t.x-p.x)<24&&Math.abs(t.y-p.y)<19:Math.abs(t.x-p.x)<26&&p.y<t.y+12&&p.y>t.y-53);
  if(z){go(z.id);return}
@@ -610,6 +652,7 @@ document.addEventListener('keydown',e=>{
  if(k==='Escape'){e.preventDefault();if(e.repeat)return;if(fight){if(mode)close();else pause()}else if(mode)close();else{stop();tab=0;render()}return}
  if(mode){
   if(e.target.tagName==='INPUT')return;
+  if(mode==='seaPuzzle'){if(k==='Space'||dirs.includes(k)){e.preventDefault();if(!e.repeat)ocean.key(k)}return}
   if(mode==='bridge'){
    const dir=[['ArrowUp','KeyW'],['ArrowLeft','KeyA'],['ArrowRight','KeyD'],['ArrowDown','KeyS']].findIndex(d=>d.includes(k));
    if(dir!==-1||k==='Space'){e.preventDefault();if(!e.repeat){if(k==='Space')puzzleAction('swap',1-crossing.who);else advance(crossing.who,dir)}}
@@ -618,6 +661,7 @@ document.addEventListener('keydown',e=>{
   if(mode==='fish'&&k==='Space'){e.preventDefault();if(!e.repeat)action('cast')}
   return
  }
+ if(inn.wild()&&['KeyE','KeyM','Space'].includes(k)){e.preventDefault();if(!e.repeat)inn.handle(k==='KeyM'?'chart':'inspect');return}
  if(dirs.includes(k)){e.preventDefault();held.add(k);trail=[];target=null;cursor=null;return}
  if(k==='Space')e.preventDefault();
  if(e.repeat)return;
@@ -631,10 +675,11 @@ window.addEventListener('blur',leave);window.addEventListener('pagehide',leave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
 function update(dt){
  clock+=dt;
- leisure.tick(clock);
+ leisure.tick(clock);inn.animate(clock);
  if(mode)return;
  const pressed=(a,b)=>Number(held.has(a)||held.has(b));
  let x=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),y=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp');
+ if(inn.wild()){inn.tick(dt,x,y);return}
  if(fight){
   if(cursor&&W.dist(fight,cursor)>4){x=cursor.x-fight.x;y=cursor.y-fight.y}
   const result=W.advance(fight,dt,x,y,s);if(result==='win'||result==='loss')endFight(result);
@@ -709,10 +754,30 @@ function guardian(x,y,z,hurt=false){
  for(let i=-2;i<=2;i++){let h=-15+Math.abs(i)*2;oval(i*6,h,6,5,'#172c37');oval(i*6,h-2,5,5,leaf);rect(i*6-3,h-6,5,3,'#98d465')}
  sprite('bell',0,10,.7);c.restore()
 }
+function drawSea(t){
+ const n=Depths.count(s);
+ for(let i=0;i<48;i++){
+  const x=(i*129.4+Math.sin(t*.47+i)*9)%480,y=(i*71+240-t*6%240)%240;
+  if(i%7===0)sparkle(x,y,'#a8fdfa');else rect(x,y,1,2,'#c4fff8')
+ }
+ for(let i=0;i<6;i++){
+  const a=i*1.05+t*.27,x=235+Math.sin(a)*20,y=62+Math.cos(a)*20;
+  oval(x,y,3,3,'#20174a');oval(x,y,2,2,s.deep.done[i]?'#ffe38f':'#85669d')
+ }
+ if(n>=3)sprite('compass',235,70+float(3),1.5);
+ sprite('jelly',369,175+float(0)*2,2.2);
+ sprite('ray',151,161+float(0),1.35);sprite('pup',420,140+float(2),1.35,true);
+ if(s.deep.echo>=2)sprite('shell',182,161+float(1),1.4)
+}
 function renderField(){
  const t=clock;
- if(s.map===0){
+ if(s.map===3){drawSea(t)}else if(s.map===0){
    soil();sprite('bell',90,62,.83);
+   if(s.reported){
+    sprite('tent',187,95,2.7);
+    if(s.camp.builds[3]){sprite('seal',86,165+float(1),1.45);sprite('milk',100,164)}
+    for(let i=0;i<s.camp.builds[2];i++)sprite('star',79+i*11,38+float(i),.89)
+   }
    for(let k=0;k<9;k++){let x=393+Math.sin(k*77)*11,y=(k*47+t*10)%232;if(y>94&&y<127)continue;rect(x,y,5,1,'#d4fff3')}
    for(let i=0;i<14;i++){let x=(i*117+clock*7)%480,y=(i*71+clock*9)%236;rect(x+Math.sin(i+t)*4,y,2,2,'#ffcfad')}
    if(s.fish<2)sprite('duck',406,161+float(3),1.2,true);
@@ -745,7 +810,15 @@ function renderField(){
 }
 function renderFight(b){
  const e=b.enemy;
- guardian(e.x,e.y+6,1.55,b.hit>0);
+ if(b.sea){
+  if(b.gap!==null){
+   const w=b.gentle?56:43;
+   rect(b.gap-w,35,w*2,182,'#59ffc42b');
+   for(let x of [b.gap-w,b.gap+w])for(let y=39;y<218;y+=9)rect(x,y,1,4,'#91ffc8');
+   for(let x=15;x<=465;x+=16)if(Math.abs(x-b.gap)>w)rect(x,42,4,4,'#ff839d');
+  }
+  sprite('jelly',e.x,e.y+21,b.hit>0?3:3.45)
+ }else guardian(e.x,e.y+6,1.55,b.hit>0);
  if(b.warning){
   c.save();c.setLineDash([4,4]);c.strokeStyle='#ffc266';c.lineWidth=1;
   for(const a of b.warning.triple?[-.23,0,.23]:[0]){
@@ -758,7 +831,7 @@ function renderFight(b){
  oval(b.x,b.y,3.5,3.5,'#042339');oval(b.x,b.y,2.5,2.5,'#ffffff');
  for(let a of b.arrows)rect(a.x-1,a.y-3,3,6,'#fffdbb');
  for(let p of b.bullets){
-  oval(p.x,p.y,5,5,'#091736');oval(p.x,p.y,4,4,p.fast?'#fc6e49':'#4ce6e8');rect(p.x-1,p.y-2,2,3,'#fff')
+  oval(p.x,p.y,5,5,'#091736');oval(p.x,p.y,4,4,p.fast?'#fc6e49':p.tide?'#ff79ad':'#4ce6e8');rect(p.x-1,p.y-2,2,3,'#fff')
  }
  $('lives').textContent='♥'.repeat(b.hp)+'♡'.repeat(b.max-b.hp);$('health').value=e.hp;
  const dash=$('page').querySelector('[data-a="dash"]'),heal=$('page').querySelector('[data-a="heal"]');
@@ -769,7 +842,8 @@ function loop(now){
  const dt=Math.min(.045,(now-last)*.001);last=now;
  update(dt);
  for(const p of evFx){p.x+=dt*p.dx;p.y+=dt*p.dy;p.dy+=dt*76;p.life-=dt}
- const img=scenes[fight?3:s.map];if(img.complete&&img.naturalWidth>0)c.drawImage(img,0,0);
+ if(inn.wild()){inn.draw(c,clock);requestAnimationFrame(loop);return}
+ const img=scenes[fight?(fight.sea?5:4):s.map];if(img.complete&&img.naturalWidth>0)c.drawImage(img,0,0);
  if(fight)renderFight(fight);else renderField();
  requestAnimationFrame(loop)
 }

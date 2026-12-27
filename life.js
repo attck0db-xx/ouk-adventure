@@ -44,7 +44,7 @@ const Life=(()=>{
  ];
  const fresh=()=>({
   catches:fish.map(()=>0),longest:fish.map(()=>0),displayFish:-1,slowReel:false,
-  owned:goods.map(()=>false),placed:Array(7).fill(-1),petHats:Array(5).fill(-1),
+  owned:goods.map(()=>false),placed:Array(7).fill(-1),petHats:Array(7).fill(-1),
   postcards:cards.map(()=>false),wallCard:-1,tales:tales.map(()=>false),pendingTale:-1
  });
  const inRange=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;
@@ -55,7 +55,7 @@ const Life=(()=>{
   return arr(s.catches,fish.length,v=>inRange(v,1e12+1))&&s.catches.reduce((a,b)=>a+b,0)<=s.fish&&
     arr(s.longest,fish.length,(v,i)=>s.catches[i]===0?v===0:Number.isInteger(v)&&v>=fish[i].low&&v<=fish[i].high)&&
     (s.displayFish===-1||inRange(s.displayFish,fish.length)&&s.catches[s.displayFish]>0)&&bool(s.slowReel)&&
-    arr(s.owned,goods.length,bool)&&arr(s.placed,7,worn)&&arr(s.petHats,5,(v,i)=>worn(v,7)&&(v===-1||s.friends[i]))&&
+    arr(s.owned,goods.length,bool)&&arr(s.placed,7,worn)&&arr(s.petHats,7,(v,i)=>worn(v,7)&&(v===-1||s.friends[i]))&&
     arr(s.tales,tales.length,bool)&&(s.pendingTale===-1||inRange(s.pendingTale,tales.length)&&!s.tales[s.pendingTale])&&
     (s.scanned||s.pendingTale===-1&&!s.tales.some(Boolean))&&
     arr(s.postcards,cards.length,bool)&&(s.wallCard===-1||inRange(s.wallCard,cards.length)&&s.postcards[s.wallCard])
@@ -67,7 +67,7 @@ const Life=(()=>{
   const undiscovered=pool.filter(f=>!s.catches[f.id]);
   const pick=undiscovered.length?undiscovered:pool;
   const id=pick[Math.floor(random()*pick.length)].id;
-  return {id,center:32+Math.floor(random()*37),half:water.width/2,
+  return {id,center:32+Math.floor(random()*37),half:water.width/2+(s.pet===5?5:0),
    period:water.period*(s.slowReel?1.8:1),assist:tier===0,finished:false}
  }
  function floatAt(line,ms){
@@ -83,7 +83,7 @@ const Life=(()=>{
   if(!hit(line,x))return null;
   const id=line.id,f=fish[id],first=!s.catches[id],length=f.low+Math.floor(random()*(f.high-f.low+1));
   const record=length>s.longest[id],pay=waters[f.tier].price+(first?5:0);
-  s.fish++;s.catches[id]++;s.coins+=pay;
+  s.camp.stock[6]++;s.fish++;s.catches[id]++;s.coins+=pay;
   if(record)s.longest[id]=length;
   if(s.displayFish===-1)s.displayFish=id;
   const met=s.fish>=2&&!s.friends[1];

@@ -225,3 +225,64 @@ button.on small{color:#ffe898}
  #page .between{gap:3px;font-size:13px}
  #page .between button{font-size:12px;padding:4px 5px}
 }
+
+/* The 7-by-5 mail route uses a native button for each optical element. */
+#dialog .oceanGrid{background:#151833;gap:2px;border-color:#3a5667;isolation:isolate}
+#dialog .reef{position:relative;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);aspect-ratio:1.12;min-width:0;padding:0;border:0;border-radius:3px;box-shadow:inset 0 0 0 1px #497485;background:#244959;color:#cdece9;font-size:clamp(15px,4vw,24px);line-height:1}
+#dialog .reef:disabled{opacity:1;cursor:default}
+#dialog .reef.block{background:repeating-linear-gradient(45deg,#2e264a 0px 6px,#251e41 6px 12px);color:#b89ce3;box-shadow:inset 0 0 0 1px #494565}
+#dialog .reef.goal,#dialog .reef.source{color:#ffd276;background:#7d5244;box-shadow:inset 0 0 0 2px #e8a05a}
+#dialog .reef.plate,#dialog .reef.open{color:#a4f4ff;background:#3251a1;box-shadow:inset 0 0 0 2px #699feb}
+#dialog .reef.door{background:#8b4c4f;color:#ffe2bd}
+#dialog .reef.selected{background:#2e846b;box-shadow:inset 0 0 0 2px #ffef88}
+#dialog .reef.reach{box-shadow:inset 0 0 0 2px #95ffe6}
+#dialog .reef.prism{background:#275c85;box-shadow:inset 0 0 0 2px #5aafd7;color:#bcf9ff}
+#dialog .reef.prism b{font-size:1.38em;text-shadow:0 0 3px #052d56}
+#dialog .reef b{position:relative;z-index:2;pointer-events:none}
+#dialog .reef .crate{display:grid;place-items:center;width:68%;aspect-ratio:1;background:#aa5853;color:#ffd88d;border:3px solid #e6a362;border-radius:3px}
+#dialog .reef.cue{background:#9c6330;box-shadow:inset 0 0 0 3px #ffec7d;color:white}
+.reef .ray{position:absolute;z-index:1;background:#ffed99;box-shadow:0 0 6px #ffb240;pointer-events:none}
+.reef .d0,.reef .d2{height:3px;width:calc(50% + 3px);top:calc(50% - 1.5px)}
+.reef .d1,.reef .d3{height:calc(50% + 3px);width:3px;left:calc(50% - 1.5px)}
+.reef .d0{left:50%}.reef .d2{right:50%}.reef .d1{top:50%}.reef .d3{bottom:50%}
+.reef .icon{max-width:95%;max-height:95%;object-fit:contain}
+@media(max-height:695px) and (min-width:460px){
+ #dialog.wide .maze{max-width:calc(100dvh - 295px);min-width:255px;margin:6px auto}
+ #dialog.wide .bar{margin-bottom:4px;padding-bottom:4px}
+ #dialog.wide .actions button{padding:5px 8px}
+}
+
+/* The day ledger and the wilderness share the original two-screen console. */
+#dialog.inn{width:min(560px,94vw);padding:14px 18px}
+.strip,#survey{display:block;width:100%;height:auto;image-rendering:pixelated;border:3px solid #543335;border-radius:6px;background:#1e2f41}
+#survey{cursor:crosshair;touch-action:none}
+.quote{padding:8px 12px;border-left:4px solid #ba6531;background:#f9e1b3;color:#603930}
+#caption .balance{display:inline-flex;align-items:center;gap:2px;font-size:15px;font-weight:750}
+.shift,.waypoints,.pantry,.supplies{display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap}
+.shift{justify-content:space-between;background:#264e4b;color:#fff3cb;font-size:13px;padding:6px 9px;border-radius:5px;margin-top:7px}
+.shift b{color:#ffe195}
+.waypoints{gap:5px}
+.pantry{margin-top:3px;gap:4px}
+.pantry span,.supplies span{display:flex;align-items:center;gap:2px;font-weight:600;padding:1px 4px;border-radius:4px}
+.pantry .have{background:#dbe9bd;color:#24513d}
+.pantry .lack{background:#fed2b1;color:#98331e}
+.pantry span{font-size:13px;font-weight:650}
+.supplies{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.supplies span{background:#f9e2b8;font-size:14px}
+.spicy{font-size:12px;color:#a33723;background:#ffd4ae;border-radius:4px;padding:2px 4px}
+.rewardCard{background:#dbe4ba;padding:9px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 3px #754135;border-radius:7px}
+.rewardCard.grade1{background:#b4e2ed}.rewardCard.grade2{background:#e9c4ef}.rewardCard.grade3{background:#ffda73}
+.oldGate{margin-top:16px;color:#83553a;font-size:14px}
+.tag.aux{background:#12453f;color:#fff8d3}
+.tag.aux.next{background:#ffd573;color:#582b20}
+#campBar{position:absolute;left:10px;bottom:9px;pointer-events:none;font-size:clamp(11px,1.4vw,14px);background:#122839ed;color:#fff0bb;box-shadow:0 2px #182638;border:1px solid #f2ba74;border-radius:5px;padding:4px 9px;font-weight:700}
+#campCue{font-size:17px}
+@media(max-width:650px){
+ #dialog.inn{padding:10px}
+ #campBar{bottom:4px;left:4px;font-size:10px;padding:2px 4px}
+ .shift{font-size:12px;gap:2px 6px}
+ .supplies{grid-template-columns:repeat(2,1fr)}
+ nav button{padding:4px 1px;font-size:12px;gap:1px}
+ #dialog .pantry span{font-size:12px}
+ .tag.aux{font-size:10px}
+}

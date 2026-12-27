@@ -11,12 +11,13 @@ function page(store=new Map()){
  const score=Object.assign(node(),{paused:true,plays:0,
    async play(){this.plays++;if(this.blocked)throw Error('Denied');this.paused=false},
    pause(){this.paused=true}});
+ const tidescore={...score};
  const music=node(),volume=node(),window=node();
- const document=Object.assign(node(),{getElementById:id=>({score,music,volume})[id]});
+ const document=Object.assign(node(),{getElementById:id=>({score,tidescore,music,volume})[id]});
  vm.runInNewContext(source,{window,document,localStorage:{
    getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)
  }});
- return {score,music,volume,document,window}
+ return {score,tidescore,music,volume,document,window}
 }
 test('music starts with one gesture, pauses in background and resumes when visible',()=>{
  const {score,document,window}=page();
@@ -41,4 +42,14 @@ test('blocked playback offers a retry and keeps the music control usable',async(
  assert.equal(music['aria-pressed'],'false');assert(score.paused);
  score.blocked=false;document.emit('click',music);music.emit('click');
  assert(!score.paused);assert.equal(music['aria-pressed'],'true')
+});
+
+test('only the active floor plays music and muting persists through a transition',()=>{
+ const {score,tidescore,music,document,window}=page();
+ document.emit('click');window.oukFloorMusic(true);
+ assert(score.paused&&!tidescore.paused);assert.equal(tidescore.plays,1);
+ window.oukFloorMusic(true);assert.equal(tidescore.plays,1);
+ music.emit('click');window.oukFloorMusic(false);
+ assert(tidescore.paused&&score.paused);music.emit('click');
+ assert(!score.paused&&tidescore.paused)
 });

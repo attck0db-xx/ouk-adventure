@@ -1,12 +1,13 @@
 const World=(()=>{
- const maps=['晨露农场','白鸦公会','垂根花园','树心试炼'];
+ const maps=['晨露农场','白鸦公会','垂根花园','荧光菌海'];
  const rows=[
  [['house','小屋',89,99],['garden','垂根花园',303,72],['guild','白鸦公会',384,111],['pond','垂钓',360,178],...Array.from({length:6},(_,i)=>['p'+i,'农田',174+i%3*50,156+Math.floor(i/3)*40])],
  [['jobs','委托板',90,106],['clerk','登记处',239,110],['sell','收购商',385,110],['farm','回农场',72,192],['garden','去花园',408,192]],
- [['stones','回响石阵',80,105],['bell','无声古钟',239,90],['boss','双灯渡口',392,96],['farm','回农场',58,196],['herb','星菇丛',154,177],['friend','林间精灵',317,175]]
+ [['stones','回响石阵',80,105],['bell','无声古钟',239,90],['boss','双灯渡口',392,96],['farm','回农场',58,196],['herb','星菇丛',154,177],['friend','林间精灵',317,175]],
+ [['garden','回花园',63,184],['mirror','折光镜',84,109],['gate','月门',235,92],['cargo','浮箱台',393,111],['pool','回响池',181,180],['jelly','潮汐试炼',369,185]]
  ];
  const spots=rows.map(a=>a.map(([id,name,x,y])=>({id,name,x,y})));
- const spawn=[[224,111],[240,163],[202,151]];
+ const spawn=[[224,111],[240,163],[202,151],[240,154]];
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  function walk(m,x,y){
    if(m===0)return x>=49&&y<=221&&(
@@ -17,6 +18,7 @@ const World=(()=>{
     (x>330&&x<389&&y>=169&&y<187));
    if(m===1)return x>40&&x<440&&y>101&&y<211;
    if(m===2)return x>42&&x<438&&y>=87&&y<208&&!(x<105&&y<96);
+   if(m===3)return ((x-240)/219)**2+((y-141)/79)**2<=1;
    return false;
  }
  // Small four-way search for click-to-walk, so a direct click can also cross a bridge.
@@ -39,8 +41,8 @@ const World=(()=>{
  function move(m,p,dx,dy){if(walk(m,p.x+dx,p.y))p.x+=dx;if(walk(m,p.x,p.y+dy))p.y+=dy}
  function fight(s,gentle=false) {
    let max=(gentle?7:5)+Number(s.pet===4)+Number(Boolean(s.items[3]));
-   return {accumulator:0,gentle,warning:null,x:240,y:188,dx:1,dy:0,hp:max,max,inv:0,dash:0,cool:0,time:0,heroCD:0,shot:.8,wave:0,
-    enemy:{x:240,y:68,hp:84},bullets:[],arrows:[],potions:2,hit:0}
+   return {sea:s.map===3,gap:null,nextWall:1.6,wall:0,accumulator:0,gentle,warning:null,x:240,y:188,dx:1,dy:0,hp:max,max,inv:0,dash:0,cool:0,time:0,heroCD:0,shot:.8,wave:0,
+    enemy:{x:240,y:68,hp:s.map===3?108:84},bullets:[],arrows:[],potions:2,hit:0}
  }
  function dodge(b){if(b.cool<=0){b.cool=b.gentle?.88:1.15;b.inv=Math.max(b.inv,b.gentle?.58:.4);b.dash=.14;return true}}
  function heal(b){if(b.potions&&b.hp<b.max){b.hp=Math.min(b.hp+2,b.max);b.potions--;return true}}
@@ -57,6 +59,34 @@ const World=(()=>{
     b.arrows.push({x:b.x,y:b.y,vx:Math.cos(a)*252,vy:Math.sin(a)*252});
    }
    const phase=e.hp>52?1:e.hp>25?2:3;
+   if(b.sea){
+     // The mint lane marks the same gap that the approaching row leaves clear.
+     if(b.gap===null&&b.nextWall-b.time<1.1){
+       b.gap=[220,330,192,124,251,360,232][b.wall%7]
+     }
+     if(b.time>=b.nextWall){
+       for(let x=15;x<=465;x+=12){
+        if(Math.abs(x-b.gap)<=(b.gentle?56:43))continue;
+        b.bullets.push({x,y:38,vx:0,vy:b.gentle?127:113+phase*4,tide:true})
+       }
+       b.nextWall=b.time+(b.gentle?3.48:2.75)-phase*.12;b.wall++;b.gap=null
+     }
+     if(!b.warning&&b.shot-b.time<.6)b.warning={x:b.x,y:b.y,triple:!b.gentle&&phase===3};
+     if(b.time>=b.shot){
+      const aim=Math.atan2(b.warning.y-e.y,b.warning.x-e.x);
+      for(const offset of b.warning.triple?[-.23,0,.23]:[0]){
+       const a=aim+offset;
+       b.bullets.push({x:e.x,y:e.y,vx:125*Math.cos(a),vy:125*Math.sin(a),fast:true})
+      }
+      if(b.wave%2===1){
+       for(let i=-3;i<=3;i++){
+        const a=Math.PI/2+i*.37+Math.sin(b.time)*.25;
+        b.bullets.push({x:e.x,y:e.y,vx:70*Math.cos(a),vy:70*Math.sin(a)})
+       }
+      }
+      b.shot=b.time+(b.gentle?2.35:1.75)-phase*.12;b.wave++;b.warning=null
+     }
+   }else{
    if(b.time>=b.shot){
      const m=b.gentle?7+phase*2:12+phase*3,angle=b.wave*.44,skip=b.wave%m;
      for(let i=0;i<m;i++){
@@ -73,6 +103,7 @@ const World=(()=>{
    // Lock the aimed shot half a second before firing so players can walk away.
    if(!b.warning && b.shot-b.time<.48 && (phase>=2||b.wave%2)){
      b.warning={x:b.x,y:b.y,triple:phase===3&&!b.gentle};
+   }
    }
    let damaged=false;
    function hurt(){if(b.inv<=0){b.hp--;b.inv=b.gentle?1.65:1.18;damaged=true}}
