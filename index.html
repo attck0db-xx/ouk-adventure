@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>欧克大冒险 · 阿比斯岛</title>
+<link rel="icon" href="icons/48.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<audio id="score" loop preload="none" src="audio/dew.mp3"></audio>
+<main>
+  <header>
+    <div class="brand"><img src="icons/48.png" alt=""><h1>欧克大冒险</h1><span>阿比斯岛</span></div>
+    <div class="ops"><button id="music" aria-label="背景音乐">♫ 开</button><input type="range" id="volume" min="0" max="100" value="45" title="音乐音量" aria-label="音乐音量"><span id="saved" role="status">本机存档</span><button id="backup">存档</button><button id="help">玩法</button><button id="expand">全屏</button></div>
+  </header>
+  <section class="console">
+    <div class="view">
+      <canvas id="world" width="480" height="236" aria-label="岛屿地图，用方向键移动，E 互动，也可以点击目的地"></canvas>
+      <div class="hud location"><i></i><strong id="place"></strong></div>
+      <div class="hud finance"><span id="money"></span><b id="gold"></b></div>
+      <div id="tags"></div><div id="plots"></div>
+      <div id="fightHud" hidden><span id="lives"></span><div>树心守卫 <meter id="health" min="0" max="84" value="84"></meter></div><button data-a="pause">暂停</button></div>
+    </div>
+    <div class="hinge"><span id="hingeIcon"></span></div>
+    <div class="panel">
+      <button id="quest" data-a="journal" hidden></button>
+      <nav id="nav"></nav>
+      <div id="page"></div>
+    </div>
+    <div id="status" aria-live="polite"></div>
+  </section>
+  <footer><span id="keyhint">方向键 / WASD 移动　 E 互动　 空格快捷行动　 Esc 返回</span><span>白鸦公会　 ·　试玩版 0.3</span></footer>
+</main>
+<div id="layer" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="caption"></section></div>
+<input id="file" type="file" hidden accept=".json,application/json">
+<script src="music.js"></script><script src="adventure.js"></script><script src="life.js"></script><script src="model.js"></script><script src="sprites.js"></script><script src="cabin.js"></script><script src="world.js"></script><script src="leisure.js"></script><script src="game.js"></script>
+</body>
+</html>
